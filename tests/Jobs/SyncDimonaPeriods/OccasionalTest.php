@@ -4,14 +4,14 @@ use Carbon\CarbonPeriodImmutable;
 use Hyperlab\Dimona\Data\EmploymentData;
 use Hyperlab\Dimona\Enums\DimonaPeriodState;
 use Hyperlab\Dimona\Enums\WorkerType;
-use Hyperlab\Dimona\Jobs\SyncDimonaPeriodsJob;
 use Hyperlab\Dimona\Models\DimonaPeriod;
 use Hyperlab\Dimona\Models\DimonaWorkerTypeException;
 use Hyperlab\Dimona\Tests\Factories\EmploymentDataFactory;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+
+require_once __DIR__.'/Helpers.php';
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -21,52 +21,8 @@ beforeEach(function () {
     $this->workerSocialSecurityNumber = '12345678901';
     $this->period = CarbonPeriodImmutable::create('2025-10-01', '2025-10-31');
 
-    // Every declaration is accepted as soon as it is sent
-    $this->sentPayloads = new Collection;
-
-    Http::fake(function (Request $request) {
-        if ($request->url() === config('dimona.oauth_endpoint')) {
-            return Http::response(['access_token' => 'fake-token', 'expires_in' => 3600]);
-        }
-
-        if ($request->method() === 'POST') {
-            $this->sentPayloads->push($request->data());
-
-            return Http::response([], 201, ['Location' => 'declarations/declaration-ref-'.$this->sentPayloads->count()]);
-        }
-
-        return Http::response([
-            'declarationStatus' => [
-                'period' => ['id' => '100'.$this->sentPayloads->count()],
-                'result' => 'A',
-                'anomalies' => [],
-            ],
-        ]);
-    });
+    fakeDimonaApi();
 });
-
-/**
- * Run the job, and the jobs it dispatches, until there is nothing left to do.
- */
-function runSyncUntilDone(Collection $employments): void
-{
-    for ($loop = 0; $loop < 10; $loop++) {
-        $pushedBefore = Queue::pushed(SyncDimonaPeriodsJob::class)->count();
-
-        (new SyncDimonaPeriodsJob(
-            test()->employerEnterpriseNumber,
-            test()->workerSocialSecurityNumber,
-            test()->period,
-            $employments,
-        ))->handle();
-
-        if (Queue::pushed(SyncDimonaPeriodsJob::class)->count() === $pushedBefore) {
-            return;
-        }
-    }
-
-    throw new RuntimeException('The sync did not settle.');
-}
 
 it('declares occasional periods as EXT with hours', function () {
     runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02']));
