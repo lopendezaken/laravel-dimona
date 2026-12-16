@@ -224,20 +224,21 @@ Smart matching algorithm to minimize API calls:
 - For each expected period, the package tries to:
   1. Find an exact match (already synced) → no action needed
   2. Update a linked period (marks as `Outdated`) → sends update declaration
-  3. Reuse an unlinked period → links it to the employment
+  3. Reuse an unlinked period → links it to the employment (a `New` period stays `New`, as it was not declared yet)
   4. Create a new period (state: `New`) → sends in declaration
 - Detaches deleted employments from periods
 - Detaches employments from the active period they belonged to when they are linked to another one (e.g. when a series of occasional work grows or shrinks), so that period gets cancelled
 
 #### **Phase 4: Cancel Unwanted Periods**
-- Cancels periods without employments
+- Cancels periods without employments, also `Outdated` ones instead of updating them
 - Cancels periods with `AcceptedWithWarning` state (if configured)
+- A refused cancellation (other than "already cancelled") marks the period as `Failed`, and is not retried
 
 #### **Phase 5: Update Declarations**
 Sends update declarations for periods with `Outdated` state
 
 #### **Phase 6: Create Declarations**
-Sends "in" declarations for periods with `New` state
+Sends "in" declarations for periods with `New` state and employments. A `New` period without employments is not declared, and can be reused later.
 
 #### **Phase 7: Backoff & Retry**
 If any periods are still pending, re-dispatches the job with exponential backoff:
@@ -299,6 +300,8 @@ New → Outdated → Pending → Accepted
 
 Pending → Refused
 Pending → Failed
+
+Accepted → Pending (cancel refused) → Failed
 ```
 
 Each state transition is logged, and events are fired for integration with your application logic.
