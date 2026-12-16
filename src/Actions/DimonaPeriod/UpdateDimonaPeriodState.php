@@ -122,6 +122,11 @@ class UpdateDimonaPeriodState
             return DimonaPeriodState::Cancelled;
         }
 
+        // A refused cancellation is not retried, so it can't block the declarations that replace the period
+        if ($declaration->state === DimonaDeclarationState::Refused) {
+            return DimonaPeriodState::Failed;
+        }
+
         return $currentState;
     }
 }

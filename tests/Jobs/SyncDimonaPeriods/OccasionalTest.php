@@ -63,6 +63,31 @@ it('cancels the EXT periods and declares a single OTH when a third consecutive d
         ->and($other->state)->toBe(DimonaPeriodState::Accepted);
 });
 
+it('declares the OTH when the cancellation of an EXT period is refused', function () {
+    runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02']));
+    $this->sentPayloads = new Collection;
+    $this->dimonaResultFor = fn (array $payload) => isset($payload['dimonaCancel']) ? 'B' : 'A';
+
+    runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
+
+    $occasional = DimonaPeriod::query()->where('worker_type', WorkerType::Occasional)->get();
+    $other = DimonaPeriod::query()->where('worker_type', WorkerType::Other)->sole();
+
+    expect($this->sentPayloads)->toHaveCount(3)
+        ->and($this->sentPayloads[0])->toHaveKey('dimonaCancel')
+        ->and($this->sentPayloads[1])->toHaveKey('dimonaCancel')
+        ->and($this->sentPayloads[2]['dimonaIn']['features']['workerType'])->toBe('OTH')
+        ->and($occasional->pluck('state')->unique()->all())->toBe([DimonaPeriodState::Failed])
+        ->and($other->state)->toBe(DimonaPeriodState::Accepted);
+
+    // The refused cancellations are not retried
+    $this->sentPayloads = new Collection;
+
+    runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
+
+    expect($this->sentPayloads)->toBeEmpty();
+});
+
 it('cancels the OTH period and declares EXT periods when the series shrinks to two days', function () {
     runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
     $this->sentPayloads = new Collection;
