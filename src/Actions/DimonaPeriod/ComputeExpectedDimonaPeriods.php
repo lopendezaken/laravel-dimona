@@ -230,30 +230,7 @@ class ComputeExpectedDimonaPeriods
         return $acceptedPastOccasionalDays
             ->map(fn (Collection $employments) => $this->createOccasionalPeriod($employments))
             ->values()
-            ->merge($this->groupIntoRuns($otherDays)->map(fn (Collection $run) => $this->createOtherPeriodForRun($run)));
-    }
-
-    /**
-     * An Other period accepted over a series keeps its start. It can end earlier, but it keeps at
-     * least three days: an Other period of two days is declared as one (see DimonaPayloadBuilder,
-     * a night shift), which would leave its second day undeclared.
-     *
-     * @param  Collection<string, Collection<EmploymentData>>  $run
-     */
-    private function createOtherPeriodForRun(Collection $run): DimonaPeriodData
-    {
-        $dimonaPeriod = $this->createOtherPeriodForConsecutiveDays($run);
-
-        $isAcceptedPastSeries = $run->flatten(1)->contains(
-            fn (EmploymentData $employment) => $this->acceptedPastPeriodOf($employment)?->worker_type === WorkerType::Other
-        );
-        $minimumEndDate = CarbonImmutable::parse($dimonaPeriod->startDate)->addDays(self::MAX_CONSECUTIVE_OCCASIONAL_DAYS)->format('Y-m-d');
-
-        if ($isAcceptedPastSeries && $dimonaPeriod->endDate < $minimumEndDate) {
-            $dimonaPeriod->endDate = $minimumEndDate;
-        }
-
-        return $dimonaPeriod;
+            ->merge($this->groupIntoRuns($otherDays)->map(fn (Collection $run) => $this->createOtherPeriodForConsecutiveDays($run)));
     }
 
     /**
@@ -367,7 +344,8 @@ class ComputeExpectedDimonaPeriods
         $acceptedPeriods = DimonaPeriod::query()
             ->where('employer_enterprise_number', $this->employerEnterpriseNumber)
             ->where('worker_social_security_number', $this->workerSocialSecurityNumber)
-            ->where('state', DimonaPeriodState::Accepted)
+            // Outdated: accepted, with an update on its way.
+            ->whereIn('state', [DimonaPeriodState::Accepted, DimonaPeriodState::Outdated])
             ->whereHas('dimona_period_employments', fn ($query) => $query->whereIn('employment_id', $employments->pluck('id')))
             ->with('dimona_period_employments')
             ->get();

@@ -120,8 +120,10 @@ it('keeps an occasional period of yesterday and declares Other from today when a
 
     syncLater('2025-10-02 12:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
 
+    // Two days, and both declared: not a shift past midnight.
     expect(acceptedPeriods())->toBe(['occasional 2025-10-01..2025-10-01', 'other 2025-10-02..2025-10-03'])
-        ->and($this->sentPayloads->pluck('dimonaCancel')->filter())->toHaveCount(1);
+        ->and($this->sentPayloads->pluck('dimonaCancel')->filter())->toHaveCount(1)
+        ->and($this->sentPayloads->pluck('dimonaIn')->filter()->sole())->toMatchArray(['startDate' => '2025-10-02', 'endDate' => '2025-10-03']);
 });
 
 it('extends an Other period over a series that started in the past', function () {
@@ -144,15 +146,29 @@ it('shortens an Other period over a series that started in the past', function (
         ->and(acceptedPeriods())->toBe(['other 2025-10-01..2025-10-03']);
 });
 
-it('keeps an Other period over a series that started in the past at three days, instead of going back to occasional', function () {
+it('shortens an Other period over a series that started in the past to two days, instead of going back to occasional', function () {
     runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03', '2025-10-04']));
 
     syncLater('2025-10-03 12:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02']));
 
-    // Two days would be declared as one: the second day would have no declaration.
     expect($this->sentPayloads)->toHaveCount(1)
-        ->and($this->sentPayloads[0]['dimonaUpdate'])->toMatchArray(['startDate' => '2025-10-01', 'endDate' => '2025-10-03'])
-        ->and(acceptedPeriods())->toBe(['other 2025-10-01..2025-10-03']);
+        ->and($this->sentPayloads[0]['dimonaUpdate'])->toMatchArray(['startDate' => '2025-10-01', 'endDate' => '2025-10-02'])
+        ->and(acceptedPeriods())->toBe(['other 2025-10-01..2025-10-02']);
+});
+
+it('keeps a flexi period of a past day whose hours are updated in the same sync as an exception comes', function () {
+    runSyncUntilDone(employmentsOnDays(['2025-10-01', '2025-10-03'], WorkerType::Flexi));
+
+    exceptionFor(WorkerType::Flexi);
+    config()->set('dimona.occasional_joint_commissions', [302]);
+    $employments = employmentsOnDays(['2025-10-01', '2025-10-03'], WorkerType::Flexi);
+    $employments[0]->endsAt = $employments[0]->endsAt->addMinutes(30);
+
+    // The cancellation goes first; the next run finds the past period outdated.
+    syncLater('2025-10-02 12:00', $employments);
+
+    expect($this->sentPayloads->pluck('dimonaUpdate')->filter()->sole())->toMatchArray(['startDate' => '2025-10-01', 'endHour' => '2330'])
+        ->and(acceptedPeriods())->toBe(['flexi 2025-10-01..2025-10-01', 'occasional 2025-10-03..2025-10-03']);
 });
 
 it('still updates the hours of a flexi period of a past day', function () {

@@ -201,6 +201,36 @@ describe('build create payload', function () {
     });
 });
 
+describe('other periods over two dates', function () {
+
+    it('declares an Other period over two days of a series up to its end date', function () {
+        $dimonaPeriod = DimonaPeriod::factory()->create([
+            'worker_type' => WorkerType::Other,
+            'start_date' => '2023-01-01',
+            'end_date' => '2023-01-02',
+        ]);
+        $dimonaPeriod->dimona_period_employments()->createMany([['employment_id' => 'day-1'], ['employment_id' => 'day-2']]);
+
+        $payload = DimonaPayloadBuilder::new()->buildCreatePayload($dimonaPeriod);
+
+        expect($payload['dimonaIn']['endDate'])->toBe('2023-01-02');
+    });
+
+    it('declares an Other period of one shift past midnight for its start date', function () {
+        $dimonaPeriod = DimonaPeriod::factory()->create([
+            'worker_type' => WorkerType::Other,
+            'start_date' => '2023-01-01',
+            'end_date' => '2023-01-02',
+        ]);
+        $dimonaPeriod->dimona_period_employments()->create(['employment_id' => 'night']);
+
+        $payload = DimonaPayloadBuilder::new()->buildCreatePayload($dimonaPeriod);
+
+        expect($payload['dimonaIn']['endDate'])->toBe('2023-01-01');
+    });
+
+});
+
 describe('build update payload', function () {
 
     it('builds an update payload for student worker type', function () {
