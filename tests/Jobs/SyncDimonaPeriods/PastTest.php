@@ -17,7 +17,8 @@ require_once __DIR__.'/Helpers.php';
 /*
  * The past is not declared again: an employment that started before today and belongs to an
  * accepted period keeps the worker type of that period. Only the end of an Other period over a
- * series of occasional work still follows the series.
+ * series of occasional work still follows the series, and so does a series of occasional work
+ * that grows to more than two days: as the RSZ asks, it is declared as Other as a whole.
  */
 
 beforeEach(function () {
@@ -57,6 +58,11 @@ function syncLater(string $today, Collection $employments): void
     test()->sentPayloads = new Collection;
 
     runSyncUntilDone($employments);
+}
+
+function pastOccasionalPeriod(string $day): DimonaPeriod
+{
+    return DimonaPeriod::query()->where('worker_type', WorkerType::Occasional)->where('start_date', $day)->sole();
 }
 
 function acceptedPeriods(): array
@@ -115,15 +121,73 @@ it('keeps the student periods of past days when an exception comes', function ()
         ]);
 });
 
-it('keeps an occasional period of yesterday and declares Other from today when a series grows to three days', function () {
+it('cancels the occasional periods of a series over today and declares Other from its first day when it grows to three days', function () {
     runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02']));
 
     syncLater('2025-10-02 12:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
 
-    // Two days, and both declared: not a shift past midnight.
-    expect(acceptedPeriods())->toBe(['occasional 2025-10-01..2025-10-01', 'other 2025-10-02..2025-10-03'])
-        ->and($this->sentPayloads->pluck('dimonaCancel')->filter())->toHaveCount(1)
-        ->and($this->sentPayloads->pluck('dimonaIn')->filter()->sole())->toMatchArray(['startDate' => '2025-10-02', 'endDate' => '2025-10-03']);
+    // First the cancellations of both days, then a single Other period over the whole series.
+    expect($this->sentPayloads)->toHaveCount(3)
+        ->and($this->sentPayloads[0]['dimonaCancel'])->not->toBeNull()
+        ->and($this->sentPayloads[1]['dimonaCancel'])->not->toBeNull()
+        ->and($this->sentPayloads[2]['dimonaIn'])->toMatchArray(['startDate' => '2025-10-01', 'endDate' => '2025-10-03'])
+        ->and($this->sentPayloads[2]['dimonaIn']['features']['workerType'])->toBe('OTH')
+        ->and(acceptedPeriods())->toBe(['other 2025-10-01..2025-10-03'])
+        ->and(DimonaPeriod::query()->where('worker_type', WorkerType::Occasional)->pluck('state')->all())
+        ->toBe([DimonaPeriodState::Cancelled, DimonaPeriodState::Cancelled]);
+});
+
+it('cancels the occasional periods of past days and declares Other from the first day when a series grows to four days', function () {
+    runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02']));
+
+    syncLater('2025-10-03 12:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03', '2025-10-04']));
+
+    expect($this->sentPayloads)->toHaveCount(3)
+        ->and($this->sentPayloads[0]['dimonaCancel'])->not->toBeNull()
+        ->and($this->sentPayloads[1]['dimonaCancel'])->not->toBeNull()
+        ->and($this->sentPayloads[2]['dimonaIn'])->toMatchArray(['startDate' => '2025-10-01', 'endDate' => '2025-10-04'])
+        ->and(acceptedPeriods())->toBe(['other 2025-10-01..2025-10-04']);
+});
+
+it('declares the Other period of a series over today when the cancellation of a past occasional period is refused', function () {
+    runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02']));
+
+    $this->dimonaResultFor = fn (array $payload) => isset($payload['dimonaCancel']) && $payload['dimonaCancel']['periodId'] === intval(pastOccasionalPeriod('2025-10-01')->reference) ? 'B' : 'A';
+    syncLater('2025-10-02 12:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
+
+    expect($this->sentPayloads->pluck('dimonaIn')->filter()->sole())->toMatchArray(['startDate' => '2025-10-01', 'endDate' => '2025-10-03'])
+        ->and(pastOccasionalPeriod('2025-10-01')->state)->toBe(DimonaPeriodState::Failed)
+        ->and(pastOccasionalPeriod('2025-10-02')->state)->toBe(DimonaPeriodState::Cancelled)
+        ->and(acceptedPeriods())->toBe(['other 2025-10-01..2025-10-03']);
+
+    // The refused cancellation is not retried.
+    syncLater('2025-10-02 13:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
+
+    expect($this->sentPayloads)->toBeEmpty();
+});
+
+it('keeps an Other period over a series that started in the past', function () {
+    runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
+
+    syncLater('2025-10-03 12:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-03']));
+
+    expect($this->sentPayloads)->toBeEmpty()
+        ->and(acceptedPeriods())->toBe(['other 2025-10-01..2025-10-03']);
+});
+
+it('keeps the occasional periods of a series of two past days', function () {
+    runSyncUntilDone(EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02']));
+
+    // Not the next day: a day without work splits the series.
+    syncLater('2025-10-03 12:00', EmploymentDataFactory::occasionalOnDays(['2025-10-01', '2025-10-02', '2025-10-04']));
+
+    expect($this->sentPayloads->pluck('dimonaCancel')->filter())->toBeEmpty()
+        ->and($this->sentPayloads->pluck('dimonaIn')->filter()->sole())->toMatchArray(['startDate' => '2025-10-04'])
+        ->and(acceptedPeriods())->toBe([
+            'occasional 2025-10-01..2025-10-01',
+            'occasional 2025-10-02..2025-10-02',
+            'occasional 2025-10-04..2025-10-04',
+        ]);
 });
 
 it('extends an Other period over a series that started in the past', function () {

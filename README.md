@@ -280,7 +280,7 @@ Series are computed from the employments passed to `declare()`, and periods are 
 
 An employment that started before today (Europe/Brussels) and belongs to an accepted period keeps the worker type of that period, whatever exceptions or types came since. Its period is not cancelled or declared again with another type; only its hours or end can still be updated. For a series of occasional work:
 
-- Days accepted as `EXT` before today stay `EXT`. When the series grows past two days, the other days are declared as a single `OTH` period, from today.
+- When the series grows past two days, it is declared as a whole, as the RSZ asks: the `EXT` periods of its days before today are cancelled too, and a single `OTH` period is declared from its first to its last day. A refused cancellation does not hold the `OTH` period back: the `EXT` period ends as `Failed`.
 - An `OTH` period accepted over a series keeps its start. Its end still follows the series; it does not go back to `EXT`.
 
 An `OTH` period over two dates is declared over both when more than one employment belongs to it (a series); with a single employment it is a shift past midnight, declared for its start date.
