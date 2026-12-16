@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
 /**
  * Fake the Dimona API: every declaration is processed as soon as it is sent.
  * The sent payloads are collected in test()->sentPayloads. A declaration is accepted,
- * unless test()->dimonaResultFor (a closure that gets the payload) returns another result, e.g. 'B' for refused.
+ * unless test()->dimonaResultFor (a closure that gets the payload) returns another result:
+ * 'B' for refused, or 'invalid' for a request the API rejects right away.
  */
 function fakeDimonaApi(): void
 {
@@ -24,6 +25,10 @@ function fakeDimonaApi(): void
 
         if ($request->method() === 'POST') {
             test()->sentPayloads->push($request->data());
+
+            if ((test()->dimonaResultFor)($request->data()) === 'invalid') {
+                return Http::response(['message' => 'Invalid request'], 400);
+            }
 
             return Http::response([], 201, ['Location' => 'declarations/declaration-ref-'.test()->sentPayloads->count()]);
         }

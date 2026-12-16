@@ -59,6 +59,28 @@ it('sets the state to failed when a cancel declaration is refused and not alread
     expect($result->state)->toBe(DimonaPeriodState::Failed);
 });
 
+it('sets the state to failed when a cancel declaration failed', function () {
+    DimonaDeclaration::query()->create([
+        'dimona_period_id' => $this->dimonaPeriod->id,
+        'type' => DimonaDeclarationType::In,
+        'state' => DimonaDeclarationState::Accepted,
+        'payload' => [],
+        'created_at' => now()->subDay(),
+    ]);
+
+    DimonaDeclaration::query()->create([
+        'dimona_period_id' => $this->dimonaPeriod->id,
+        'type' => DimonaDeclarationType::Cancel,
+        'state' => DimonaDeclarationState::Failed,
+        'payload' => [],
+        'created_at' => now(),
+    ]);
+
+    $result = UpdateDimonaPeriodState::new()->execute($this->dimonaPeriod);
+
+    expect($result->state)->toBe(DimonaPeriodState::Failed);
+});
+
 it('sets the state to pending when a cancel declaration is pending as the last declaration', function () {
     DimonaDeclaration::query()->create([
         'dimona_period_id' => $this->dimonaPeriod->id,

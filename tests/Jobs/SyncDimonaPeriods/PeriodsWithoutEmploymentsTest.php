@@ -79,3 +79,17 @@ it('cancels an outdated period without employments instead of updating it', func
         ->and($this->sentPayloads[0]['dimonaCancel'])->toBe(['periodId' => 555])
         ->and($period->refresh()->state)->toBe(DimonaPeriodState::Cancelled);
 });
+
+it('marks a period as failed when the API rejects its cancellation', function (array $attributes) {
+    $period = makePeriodWithoutEmployments($attributes);
+    $this->dimonaResultFor = fn (array $payload) => isset($payload['dimonaCancel']) ? 'invalid' : 'A';
+
+    runSyncUntilDone(new Collection);
+
+    expect($this->sentPayloads)->toHaveCount(1)
+        ->and($this->sentPayloads[0])->toHaveKey('dimonaCancel')
+        ->and($period->refresh()->state)->toBe(DimonaPeriodState::Failed);
+})->with([
+    'accepted' => [['state' => DimonaPeriodState::Accepted, 'reference' => '555']],
+    'outdated' => [['state' => DimonaPeriodState::Outdated, 'reference' => '555']],
+]);

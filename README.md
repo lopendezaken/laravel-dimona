@@ -232,7 +232,7 @@ Smart matching algorithm to minimize API calls:
 #### **Phase 4: Cancel Unwanted Periods**
 - Cancels periods without employments, also `Outdated` ones instead of updating them
 - Cancels periods with `AcceptedWithWarning` state (if configured)
-- A refused cancellation (other than "already cancelled") marks the period as `Failed`, and is not retried
+- A refused or failed cancellation (other than "already cancelled") marks the period as `Failed`, and is not retried
 
 #### **Phase 5: Update Declarations**
 Sends update declarations for periods with `Outdated` state
