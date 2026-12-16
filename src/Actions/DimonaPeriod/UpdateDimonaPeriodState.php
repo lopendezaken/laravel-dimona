@@ -11,6 +11,7 @@ use Hyperlab\Dimona\Models\DimonaPeriod;
 use Illuminate\Support\Facades\DB;
 
 use function event;
+use function in_array;
 
 class UpdateDimonaPeriodState
 {
@@ -120,6 +121,11 @@ class UpdateDimonaPeriodState
 
         if ($declaration->state === DimonaDeclarationState::Refused && $declaration->anomalies()->isAlreadyCancelled()) {
             return DimonaPeriodState::Cancelled;
+        }
+
+        // A refused or failed cancellation is not retried, so it can't block the declarations that replace the period
+        if (in_array($declaration->state, [DimonaDeclarationState::Refused, DimonaDeclarationState::Failed])) {
+            return DimonaPeriodState::Failed;
         }
 
         return $currentState;

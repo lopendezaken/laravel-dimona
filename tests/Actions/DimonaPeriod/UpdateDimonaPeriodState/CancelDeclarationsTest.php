@@ -38,7 +38,7 @@ it('sets the state to cancelled when a cancel declaration is refused but already
     expect($result->state)->toBe(DimonaPeriodState::Cancelled);
 });
 
-it('maintains the state when a cancel declaration is refused and not already cancelled', function () {
+it('sets the state to failed when a cancel declaration is refused and not already cancelled', function () {
     DimonaDeclaration::query()->create([
         'dimona_period_id' => $this->dimonaPeriod->id,
         'type' => DimonaDeclarationType::In,
@@ -56,7 +56,29 @@ it('maintains the state when a cancel declaration is refused and not already can
 
     $result = UpdateDimonaPeriodState::new()->execute($this->dimonaPeriod);
 
-    expect($result->state)->toBe(DimonaPeriodState::Accepted);
+    expect($result->state)->toBe(DimonaPeriodState::Failed);
+});
+
+it('sets the state to failed when a cancel declaration failed', function () {
+    DimonaDeclaration::query()->create([
+        'dimona_period_id' => $this->dimonaPeriod->id,
+        'type' => DimonaDeclarationType::In,
+        'state' => DimonaDeclarationState::Accepted,
+        'payload' => [],
+        'created_at' => now()->subDay(),
+    ]);
+
+    DimonaDeclaration::query()->create([
+        'dimona_period_id' => $this->dimonaPeriod->id,
+        'type' => DimonaDeclarationType::Cancel,
+        'state' => DimonaDeclarationState::Failed,
+        'payload' => [],
+        'created_at' => now(),
+    ]);
+
+    $result = UpdateDimonaPeriodState::new()->execute($this->dimonaPeriod);
+
+    expect($result->state)->toBe(DimonaPeriodState::Failed);
 });
 
 it('sets the state to pending when a cancel declaration is pending as the last declaration', function () {
