@@ -5,6 +5,7 @@ namespace Hyperlab\Dimona\Tests;
 use Hyperlab\Dimona\DimonaServiceProvider;
 use Hyperlab\Dimona\Tests\Models\Employment;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -13,6 +14,8 @@ class TestCase extends Orchestra
     protected function setUp(): void
     {
         parent::setUp();
+
+        Model::preventLazyLoading();
 
         Factory::guessFactoryNamesUsing(
             fn (string $modelName) => 'Hyperlab\\Dimona\\Database\\Factories\\'.class_basename($modelName).'Factory'
