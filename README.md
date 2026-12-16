@@ -276,6 +276,15 @@ Someone who works more than two consecutive days for the same employer, in the s
 
 Series are computed from the employments passed to `declare()`, and periods are only synced when their start date lies within the given period. So for an occasional worker, start the period on a day without occasional work, and pass all employments from that day on. Otherwise a series that started before the period is split: its first days are left out of the computation, and its `OTH` period is not updated or cancelled.
 
+#### The past is not declared again
+
+An employment that started before today (Europe/Brussels) and belongs to an accepted period keeps the worker type of that period, whatever exceptions or types came since. Its period is not cancelled or declared again with another type; only its hours or end can still be updated. For a series of occasional work:
+
+- Days accepted as `EXT` before today stay `EXT`. When the series grows past two days, the other days are declared as a single `OTH` period, from today.
+- An `OTH` period accepted over a series keeps its start. Its end still follows the series; it does not go back to `EXT`.
+
+An `OTH` period over two dates is declared over both when more than one employment belongs to it (a series); with a single employment it is a shift past midnight, declared for its start date.
+
 Employments can be declared as `Occasional` directly, or fall back to it through `occasional_joint_commissions`:
 
 ```php

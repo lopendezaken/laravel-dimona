@@ -115,9 +115,9 @@ class DimonaPayloadBuilder
 
     /**
      * A single day period ends at most the next day, when the shift runs past midnight, and is
-     * declared for its start date only. An Other period that ends later covers a series of
-     * consecutive occasional days (see ComputeExpectedDimonaPeriods::MAX_CONSECUTIVE_OCCASIONAL_DAYS)
-     * and is declared up to its end date.
+     * declared for its start date only. An Other period over a series of consecutive occasional
+     * days (see ComputeExpectedDimonaPeriods) is declared up to its end date. Over two dates, the
+     * shifts tell them apart: a shift past midnight is one, a series has one on every day.
      */
     private function coversConsecutiveDays(DimonaPeriod $dimonaPeriod): bool
     {
@@ -125,6 +125,13 @@ class DimonaPayloadBuilder
             return false;
         }
 
-        return CarbonImmutable::parse($dimonaPeriod->start_date)->addDay()->lt($dimonaPeriod->end_date);
+        $nextDay = CarbonImmutable::parse($dimonaPeriod->start_date)->addDay();
+
+        if ($nextDay->lt($dimonaPeriod->end_date)) {
+            return true;
+        }
+
+        return $nextDay->eq($dimonaPeriod->end_date)
+            && $dimonaPeriod->dimona_period_employments()->count() > 1;
     }
 }
