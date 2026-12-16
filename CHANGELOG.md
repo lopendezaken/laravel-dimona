@@ -2,6 +2,14 @@
 
 All notable changes to `laravel-dimona` will be documented in this file.
 
+## 3.2.0 - 2026-12-16
+
+### What's Changed
+
+* Declare a series of occasional work over today as Other from its first day by @michielkempen in https://github.com/lopendezaken/laravel-dimona/pull/13
+
+**Full Changelog**: https://github.com/lopendezaken/laravel-dimona/compare/3.1.0...3.2.0
+
 ## 3.1.0 - 2026-12-16
 
 ### What's Changed
