@@ -205,19 +205,24 @@ class ComputeExpectedDimonaPeriods
     }
 
     /**
-     * A short series is declared per day, a longer one as a single Other period. Days that were
-     * accepted as occasional before today stay so, and an Other period accepted over a series
-     * keeps its start: the days around them are declared as Other from there.
+     * A short series is declared per day, a longer one as a single Other period from its first to
+     * its last day. As the RSZ asks, that includes the days already accepted as occasional before
+     * today: their occasional periods are cancelled. A series that shrinks after an Other period
+     * was accepted over it stays Other, next to the days accepted as occasional before today.
      *
      * @param  Collection<string, Collection<EmploymentData>>  $days
      */
     private function createPeriodsForSeries(Collection $days): Collection
     {
+        if ($days->count() > self::MAX_CONSECUTIVE_OCCASIONAL_DAYS) {
+            return new Collection([$this->createOtherPeriodForConsecutiveDays($days)]);
+        }
+
         $hasAcceptedPastOtherPeriod = $days->flatten(1)->contains(
             fn (EmploymentData $employment) => $this->acceptedPastPeriodOf($employment)?->worker_type === WorkerType::Other
         );
 
-        if ($days->count() <= self::MAX_CONSECUTIVE_OCCASIONAL_DAYS && ! $hasAcceptedPastOtherPeriod) {
+        if (! $hasAcceptedPastOtherPeriod) {
             return $days->map(fn (Collection $employments) => $this->createOccasionalPeriod($employments))->values();
         }
 
