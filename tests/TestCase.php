@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Hyperlab\Dimona\DimonaServiceProvider;
 use Hyperlab\Dimona\Tests\Models\Employment;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -17,6 +18,8 @@ class TestCase extends Orchestra
 
         // The tests declare employments in October 2025: before them, so they are not in the past.
         Carbon::setTestNow('2025-09-01 12:00:00');
+
+        Model::preventLazyLoading();
 
         Factory::guessFactoryNamesUsing(
             fn (string $modelName) => 'Hyperlab\\Dimona\\Database\\Factories\\'.class_basename($modelName).'Factory'

@@ -68,6 +68,7 @@ class DimonaService
     {
         /** @var DimonaDeclaration $pendingDeclaration */
         $pendingDeclaration = $dimonaPeriod->dimona_declarations->first();
+        $pendingDeclaration->load('dimona_period');
 
         $this->syncDimonaDeclaration($pendingDeclaration);
 
