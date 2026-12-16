@@ -128,6 +128,8 @@ class SyncDimonaPeriodsJob implements ShouldBeUnique, ShouldQueue
 
     /**
      * Cancel dimona periods (without employment ids | with state accepted with warning)
+     *
+     * An outdated period without employments is cancelled instead of updated.
      */
     private function cancelDimonaPeriods(): bool
     {
@@ -139,7 +141,7 @@ class SyncDimonaPeriodsJob implements ShouldBeUnique, ShouldQueue
                 $query
                     ->where(function ($query) {
                         $query
-                            ->whereIn('state', [DimonaPeriodState::Accepted, DimonaPeriodState::Waiting])
+                            ->whereIn('state', [DimonaPeriodState::Accepted, DimonaPeriodState::Waiting, DimonaPeriodState::Outdated])
                             ->whereDoesntHave('dimona_period_employments');
                     })
                     ->orWhere('state', DimonaPeriodState::AcceptedWithWarning);
@@ -165,7 +167,9 @@ class SyncDimonaPeriodsJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * Create dimona periods (with state new)
+     * Create dimona periods (with state new and employments)
+     *
+     * A new period without employments is not declared, it can be reused later.
      */
     private function createDimonaPeriods(): bool
     {
@@ -174,6 +178,7 @@ class SyncDimonaPeriodsJob implements ShouldBeUnique, ShouldQueue
             ->where('worker_social_security_number', $this->workerSocialSecurityNumber)
             ->whereBetween('start_date', [$this->period->start->format('Y-m-d'), $this->period->end->format('Y-m-d')])
             ->where('state', DimonaPeriodState::New)
+            ->whereHas('dimona_period_employments')
             ->get()
             ->each(fn (DimonaPeriod $dimonaPeriod) => $this->dimonaService->createDimonaPeriod($dimonaPeriod))
             ->isNotEmpty();

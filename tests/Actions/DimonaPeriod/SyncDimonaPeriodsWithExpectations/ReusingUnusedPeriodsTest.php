@@ -334,7 +334,7 @@ describe('does not reuse period with different', function () {
     });
 });
 
-it('reuses period in reusable state', function (DimonaPeriodState $state) {
+it('reuses period in reusable state', function (DimonaPeriodState $state, DimonaPeriodState $expectedState) {
     // Existing: Period with New or Outdated state
     $existingPeriod = makePeriod([
         'start_date' => '2025-10-01',
@@ -366,13 +366,14 @@ it('reuses period in reusable state', function (DimonaPeriodState $state) {
     // Verify period was reused and updated
     $existingPeriod->refresh();
     expect($existingPeriod->start_hour)->toBe('09:00')
-        ->and($existingPeriod->state)->toBe(DimonaPeriodState::Outdated)
+        ->and($existingPeriod->state)->toBe($expectedState)
         ->and($existingPeriod->location_name)->toBe('Old Location')
         ->and(getEmploymentIds($existingPeriod))->toBe(['emp-1']);
 })->with([
-    'New' => DimonaPeriodState::New,
-    'Outdated' => DimonaPeriodState::Outdated,
-    'Accepted' => DimonaPeriodState::Accepted,
+    // A new period is not declared yet, so it stays new and is declared with the updated fields
+    'New' => [DimonaPeriodState::New, DimonaPeriodState::New],
+    'Outdated' => [DimonaPeriodState::Outdated, DimonaPeriodState::Outdated],
+    'Accepted' => [DimonaPeriodState::Accepted, DimonaPeriodState::Outdated],
 ]);
 
 it('does not reuse period in non-reusable state', function (DimonaPeriodState $state) {

@@ -225,7 +225,11 @@ class SyncDimonaPeriodsWithExpectations
         }
 
         if ($wasUpdated) {
-            $dimonaPeriod->state = DimonaPeriodState::Outdated;
+            // A new period is not declared yet, so its declaration will carry the updated fields
+            if ($dimonaPeriod->state !== DimonaPeriodState::New) {
+                $dimonaPeriod->state = DimonaPeriodState::Outdated;
+            }
+
             $dimonaPeriod->save();
         }
 
